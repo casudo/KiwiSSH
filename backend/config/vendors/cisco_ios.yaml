@@ -117,5 +117,5 @@ processing:
         replacement: "\\1 <secret hidden> \\2"
       - search: "^( +pre-shared-key).*"
         replacement: "\\1 <configuration removed>"
-      - search: "^(.*server-key(?: \\d)?) \\S+"
-        replacement: "\\1 <secret hidden>"
+      - search: '^(.*server-key(?: \d)?) (?!<secret hidden>)\S+'
+        replacement: '\1 <secret hidden>'
