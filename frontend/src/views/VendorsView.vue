@@ -528,7 +528,7 @@ onMounted(async () => {
                           ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
                           : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'"
                       >
-                        {{ redactionEnabled ? "Enabled" : "Disabled" }} by default
+                        {{ redactionEnabled ? "Enabled" : "Disabled" }}
                       </span>
                     </div>
                   </div>
