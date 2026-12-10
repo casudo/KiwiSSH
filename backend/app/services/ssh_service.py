@@ -384,7 +384,7 @@ class SSHService(CLIService):
                 )
 
                 ### Fun part: Run the configured command phases to capture device config
-                process = await connection.create_process(term_type="vt100", encoding="utf-8")
+                process = await connection.create_process(term_type="vt100", encoding="utf-8", errors="replace")
                 return await self._collect_vendor_config(
                     SSHShellSession(process),
                     vendor_id=vendor_id,
