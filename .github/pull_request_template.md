@@ -17,3 +17,4 @@
 - [ ] I have carefully read [CONTRIBUTING.md](/CONTRIBUTING.md)
 - [ ] I have performed a self-review of my own code
 - [ ] I have made corresponding changes to the documentation if applicable
+- [ ] I have updated [CHANGELOG.md](/CHANGELOG.md) if applicable
