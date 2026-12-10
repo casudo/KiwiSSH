@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Fortinet FortiGate: add common `strip_patterns` (@benasse)
+
 ### Changed
 
 - Updated text for `processing.redaction.enabled` indicator on the frontend
