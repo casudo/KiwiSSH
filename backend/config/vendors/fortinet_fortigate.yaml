@@ -56,10 +56,13 @@ commands:
 ## Processing reduces diff noise and trims non-config boilerplate
 processing:
   strip_patterns:
-    # - "^% Invalid input detected at '\\^' marker\\.$"
-    # - "^\\s+\\^$"
-    # - "^#config-version="
-    # - "^conf_file_ver=.*$"
+    - "System time"
+    - "Current Time"
+    - "conf_file_ver"
+    - "Cluster Uptime"
+    - "Virus-DB"
+    - "Extended DB"
+    - "AV AI/ML Model"
 
   # config_start: "^config "
   # config_end: "^end$"
@@ -88,4 +91,3 @@ processing:
         replacement: "\\1<secret hidden>"
       - search: '(set\b.*?uuid\s+).+'
         replacement: '\1<uuid hidden>'
-
