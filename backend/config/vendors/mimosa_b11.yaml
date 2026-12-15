@@ -1,12 +1,13 @@
-### Mimosa B11 Vendor Configuration
+### Mimosa Vendor Configuration
 
 ### Logs in as the built-in 'configure' user with the device password, then downloads the configuration.
+### Works for Mimosa B11 backhaul radios and C5x / C5c radios.
 ### Use 'protocol: https' (and 'verify_ssl: false' for the self-signed certificate).
 
 vendor:
   id: "mimosa_b11"
-  name: "Mimosa B11"
-  description: "Mimosa B11 backhaul radios, configuration download via HTTPS"
+  name: "Mimosa B11 / C5x / C5c"
+  description: "Mimosa B11 backhaul and C5x / C5c radios, configuration download via HTTP(S) (tested with C5x and C5c on firmware 2.14.0)"
 
 ### HTTP(S) backup definition
 ## Each request supports: method, path, params, headers, form/json/body, label, expected_status,
@@ -25,12 +26,18 @@ http:
         password: "{{ password }}"
       store: false
 
+    ### Download the configuration
+    ## The 'extract' only checks the response for the '<Device>' element, so a failed login
+    ## (login page instead of a configuration) fails the backup instead of being stored
     - label: "configuration"
       method: "GET"
       path: "/"
       params:
         q: "preferences.configure"
         mimosa_action: "download"
+      extract:
+        device_element:
+          regex: '<Device>'
 
 ### Configuration processing rules
 ## Processing reduces diff noise and trims non-config boilerplate
@@ -38,3 +45,8 @@ processing:
   ### Secret masking. When enabled=false, no redaction is applied.
   redaction:
     enabled: false
+    patterns:
+      - search: '("(?:authentication|privacy)Password":)"[^"]+"'
+        replacement: '\1"<secret hidden>"'
+      - search: '^([ \t]*\w*Password=).+'
+        replacement: '\1<secret hidden>'

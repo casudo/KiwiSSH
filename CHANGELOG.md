@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Updated text for `processing.redaction.enabled` indicator on the frontend
 - Fortinet FortiOS: update `strip_patterns`
 - Prompt pattern for Ubiquiti AirFiber to support Ubiquiti LTU devices (thanks to @jhonnyzp)
+- Mimosa B11: support Mimosa C5x and C5c radios (thanks to @jhonnyzp)
 
 ### Fixed
 
