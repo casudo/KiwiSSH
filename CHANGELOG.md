@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Fortinet FortiGate: add common `strip_patterns` (@benasse)
+- Huawei SmartAX: add pagination pattern for "---- More ( Press 'Q' to break ) ----" (thanks to @jhonnyzp)
 
 ### Changed
 

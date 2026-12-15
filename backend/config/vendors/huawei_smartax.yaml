@@ -10,6 +10,11 @@ vendor:
 session:
   comment_prefix: "# "
   prompt: '^([\w.-]+[>#])$'
+  pagination:
+    enabled: true
+    patterns:
+      - pattern: "---- More \\( Press 'Q' to break \\) ----"
+        response: " "
 
 ### Commands to execute for backup
 ## Supported step types in command phases:
