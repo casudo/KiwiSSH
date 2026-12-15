@@ -3,11 +3,12 @@
 vendor:
   id: "ubiquiti_airfiber"
   name: "Ubiquiti AirFiber"
-  description: "Ubiquiti Airfiber (tested with Airfiber 11FX)"
+  description: "Ubiquiti AirFiber and LTU (tested with AirFiber 11FX, LTU-Rocket, LTU-LR)"
 
 ### Session-level output behavior.
 session:
-  prompt: '^AF[\w.-]+#'
+  prompt: '^(?:AF|LTU|[\w.()-]+)[#$]\s?$'
+  comment_prefix: "# "
 
 ### Commands to execute for backup
 ## Supported step types in command phases:
