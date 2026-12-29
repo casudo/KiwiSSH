@@ -1,0 +1,80 @@
+### Shelly Gen1 Vendor Configuration
+
+### Backs up the settings and action URLs via the local HTTP API (https://shelly-api-docs.shelly.cloud/gen1/).
+### Use 'protocol: http'. For Gen2, Gen3 and Gen4 devices, use shelly_gen2.yaml instead.
+
+vendor:
+  id: "shelly_gen1"
+  name: "Shelly Gen1"
+  description: "Shelly Gen1 devices, JSON configuration via the local HTTP API"
+
+### HTTP(S) backup definition
+http:
+  auth:
+    type: "basic"
+  requests:
+    ### Model, MAC address and firmware
+    - label: "/shelly"
+      path: "/shelly"
+      format: "json"
+      show_command_in_config: true
+
+    ### Settings
+    - label: "/settings"
+      path: "/settings"
+      format: "json"
+      show_command_in_config: true
+      extract:
+        settings:
+          json: "."
+      exclude:
+        - "time"
+        - "unixtime"
+        - "meters"
+        - "sleep_time"
+        - "cloud.connected"
+        - "relays.*.ison"
+        - "relays.*.has_timer"
+        - "relays.*.timer_started"
+        - "relays.*.timer_duration"
+        - "relays.*.timer_remaining"
+        - "relays.*.overpower"
+        - "lights.*.ison"
+        - "lights.*.has_timer"
+        - "lights.*.timer_started"
+        - "lights.*.timer_duration"
+        - "lights.*.timer_remaining"
+        - "lights.*.overpower"
+        - "rollers.*.state"
+        - "rollers.*.power"
+        - "rollers.*.is_valid"
+        - "rollers.*.ison"
+        - "rollers.*.has_timer"
+        - "rollers.*.overpower"
+
+    ### Action URLs, not supported by every device
+    - label: "/settings/actions"
+      path: "/settings/actions"
+      format: "json"
+      show_command_in_config: true
+      when:
+        settings: "actions"
+      extract:
+        actions:
+          json: "actions"
+
+### Configuration processing rules
+## Processing reduces diff noise and trims non-config boilerplate
+processing:
+  ### Secret masking. When enabled=false, no redaction is applied.
+  redaction:
+    enabled: false
+    patterns:
+      ### Wi-Fi keys, PIN code and passwords (empty values are kept)
+      - search: '(?i)("(?:key\d*|psk|pin_code|(?:[^"\n]*[._-])?pass|[^"\n]*(?:passwd|password|passphrase|secret|token)|[^"\n]*(?:access|api|auth|encryption|private)_?key)": )(?:"(?:[^"\\\n]|\\.)+"|\d+)'
+        replacement: '\1"<secret hidden>"'
+      ### Credentials in URLs: http://user:password@host/ and ?token=...
+      - search: '://[^/?#\s"''`]+@'
+        replacement: '://<secret hidden>@'
+      - search: '(?i)([?&](?:key\d*|psk|pin_code|(?:[\w.-]*[._-])?pass|[\w.-]*(?:passwd|password|passphrase|secret|token)|[\w.-]*(?:access|api|auth|encryption|private)_?key)=)[^&#\s"''`]+'
+        replacement: '\1<secret hidden>'

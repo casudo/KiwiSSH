@@ -163,6 +163,8 @@
 | Quanta                   | Quanta / VxWorks 6.6 (1.1.0.8)                                                                                                              | [quanta_quantaos.yaml](/backend/config/vendors/quanta_quantaos.yaml)                       |                                                                          |
 | Siklu                    | EtherHaul                                                                                                                                   | [siklu_siklu.yaml](/backend/config/vendors/siklu_siklu.yaml)                               |                                                                          |
 | Siklu                    | Multihaul TG                                                                                                                                | [siklu_siklumhtg.yaml](/backend/config/vendors/siklu_siklumhtg.yaml)                       |                                                                          |
+| Shelly                   | Gen1                                                                                                                                        | [shelly_gen1.yaml](/backend/config/vendors/shelly_gen1.yaml)                               | See [Shelly](#shelly)                                                    |
+| Shelly                   | Gen2, Gen3, Gen4                                                                                                                            | [shelly_gen2.yaml](/backend/config/vendors/shelly_gen2.yaml)                               | See [Shelly](#shelly)                                                    |
 | Seiko Solutions          | SmartCS, SmartCS mini                                                                                                                       | [seiko_smartcs.yaml](/backend/config/vendors/seiko_smartcs.yaml)                           |                                                                          |
 | SmartByte                | LT-S8228G series                                                                                                                            | [smartbyte_smartbyte.yaml](/backend/config/vendors/smartbyte_smartbyte.yaml)               |                                                                          |
 | Sofinet | SOFOS | [sofinet_sofos.yaml](/backend/config/vendors/sofinet_sofos.yaml) | |
@@ -395,6 +397,25 @@ KiwiSSH can now retrieve your configuration!
 Backs up the XML configuration via the XML API. The backup can be imported again as configuration. KiwiSSH generates an API key with the device credentials and exports the configuration with it. Works for PanOS and Panorama.
 
 Create a user with the `Superuser (read-only)` admin role for KiwiSSH and use `protocol: https`.
+
+## Shelly
+
+Backs up Shelly devices as JSON via their local HTTP API, without Shelly Cloud and with read-only requests. Use `protocol: http` and the vendor for the generation of the device:
+
+- `shelly_gen1`: settings and action URLs. If authentication is enabled, use the username and password of the device.
+- `shelly_gen2`: Gen2, Gen3 and Gen4. Configuration, BTHome and virtual components, sensor add-on, schedules, webhooks and scripts. The username is always `admin`, so only the password is used. Sections the device doesn't support are skipped.
+
+Runtime state (relay states, measurements, clock, revision counters) is not stored. To also back up the key-value storage (KVS), uncomment the `KVS.GetMany` request in [shelly_gen2.yaml](/backend/config/vendors/shelly_gen2.yaml).
+
+> [!WARNING]
+> The connection is not encrypted. On Gen1 devices, the credentials are sent in cleartext, even if authentication is disabled on the device. Only back up the devices over a trusted network.
+>
+> Redaction hides passwords, keys and credentials in URLs, but can't find every secret in the source code of scripts. Remove the `Script.GetCode` request if the code must not be stored.
+
+> [!NOTE]
+> - Devices don't return write-only secrets, such as the Wi-Fi password of Gen2+ devices. Set them again after a restore.
+> - Battery-powered devices only answer while they are awake.
+> - The brightness and color of Gen1 lights are part of their settings, so changing them produces a new version.
 
 ## TrueNAS
 

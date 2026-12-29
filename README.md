@@ -618,6 +618,35 @@ http:
       show_command_in_config: true
 ```
 
+JSON APIs often mix runtime state into the configuration, split it into several requests or don't support every request on every device. This example covers these cases (see [shelly_gen2.yaml](/backend/config/vendors/shelly_gen2.yaml) for a complete vendor file):
+
+```yaml
+http:
+  requests:
+    - label: "supported methods"
+      path: "/rpc/ListMethods"
+      store: false
+      extract:
+        methods: { json: "methods" }           # ["Config.Get", "Script.List", ...]
+    - label: "configuration"
+      path: "/rpc/Config.Get"
+      format: "json"                           # one value per line, so diffs show what changed
+      exclude: ["uptime", "relays.*.state"]    # runtime state, would create a new version on every backup
+    - label: "scripts"
+      path: "/rpc/Script.List"
+      format: "json"
+      when: { methods: "Script.List" }         # skipped if 'methods' doesn't contain it
+      extract:
+        scripts: { json: "scripts" }           # [{ "id": 1, "name": "main" }, ...]
+    - label: "source code of {{ name }}"
+      path: "/rpc/Script.GetCode"
+      params: { id: "{{ id }}" }
+      when: { methods: "Script.List" }
+      for_each: "scripts"                      # one request per script, with its 'id' and 'name' as placeholders
+      pagination: { items: "data", remaining: "left" }  # requests the next page until nothing is left
+      select: "data"                           # store the source code only, not the JSON around it
+```
+
 | Key | Description | Required | Default Value |
 | --- | ----------- | -------- | ------------- |
 | `http.headers` | Default headers sent on every request. | No | - |

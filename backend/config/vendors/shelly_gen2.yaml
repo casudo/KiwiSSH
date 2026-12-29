@@ -1,0 +1,152 @@
+### Shelly Gen2+ Vendor Configuration
+
+### Backs up Gen2, Gen3 and Gen4 devices via the local RPC API (https://shelly-api-docs.shelly.cloud/gen2/).
+### Use 'protocol: http'. For Gen1 devices, use shelly_gen1.yaml instead.
+
+vendor:
+  id: "shelly_gen2"
+  name: "Shelly Gen2+"
+  description: "Shelly Gen2, Gen3 and Gen4 devices, JSON configuration via the local RPC API"
+
+### HTTP(S) backup definition
+http:
+  auth:
+    type: "digest"
+    username: "admin" # 'admin' is the only user of these devices
+  requests:
+    ### Model, MAC address and firmware
+    - label: "/shelly"
+      path: "/shelly"
+      format: "json"
+      show_command_in_config: true
+      extract:
+        gen:
+          json: "gen" # only extracted to fail the backup of a Gen1 device
+      exclude:
+        - "provision"
+
+    ### Supported methods, to skip the requests the device doesn't support
+    - label: "Shelly.ListMethods"
+      path: "/rpc/Shelly.ListMethods"
+      store: false
+      extract:
+        methods:
+          json: "methods"
+
+    ### Configuration of the device and its built-in components
+    - label: "Shelly.GetConfig"
+      path: "/rpc/Shelly.GetConfig"
+      format: "json"
+      show_command_in_config: true
+      exclude:
+        - "sys.cfg_rev"
+
+    ### Components created by the user (BTHome devices and sensors, virtual components)
+    - label: "Shelly.GetComponents"
+      path: "/rpc/Shelly.GetComponents"
+      params:
+        dynamic_only: "true"
+        include: '["config"]'
+      format: "json"
+      show_command_in_config: true
+      when:
+        methods: "Shelly.GetComponents"
+      pagination:
+        items: "components"
+        total: "total"
+      exclude:
+        - "components.*.status"
+
+    ### Peripherals of the sensor add-on
+    - label: "SensorAddon.GetPeripherals"
+      path: "/rpc/SensorAddon.GetPeripherals"
+      format: "json"
+      show_command_in_config: true
+      when:
+        methods: "SensorAddon.GetPeripherals"
+
+    - label: "Schedule.List"
+      path: "/rpc/Schedule.List"
+      format: "json"
+      show_command_in_config: true
+      when:
+        methods: "Schedule.List"
+      extract:
+        jobs:
+          json: "jobs"
+      exclude:
+        - "rev"
+
+    - label: "Webhook.List"
+      path: "/rpc/Webhook.List"
+      format: "json"
+      show_command_in_config: true
+      when:
+        methods: "Webhook.List"
+      extract:
+        hooks:
+          json: "hooks"
+      exclude:
+        - "rev"
+
+    ### Name and autostart of the scripts
+    - label: "Script.List"
+      path: "/rpc/Script.List"
+      format: "json"
+      show_command_in_config: true
+      when:
+        methods: "Script.List"
+      extract:
+        scripts:
+          json: "scripts"
+      exclude:
+        - "scripts.*.running"
+
+    ### Source code of every script, {{ id }} is the ID from Script.List
+    - label: "Script.GetCode (id {{ id }})"
+      path: "/rpc/Script.GetCode"
+      params:
+        id: "{{ id }}"
+      show_command_in_config: true
+      when:
+        methods: "Script.GetCode"
+      for_each: "scripts"
+      pagination:
+        items: "data"
+        remaining: "left"
+      select: "data"
+
+    ### Key-value storage. Often contains data written by scripts, which may produce many versions
+    # - label: "KVS.GetMany"
+    #   path: "/rpc/KVS.GetMany"
+    #   format: "json"
+    #   show_command_in_config: true
+    #   when:
+    #     methods: "KVS.GetMany"
+    #   ## Remove 'pagination' for old firmware that returns all items at once
+    #   pagination:
+    #     items: "items"
+    #     total: "total"
+    #   exclude:
+    #     - "items.*.etag"
+
+### Configuration processing rules
+## Processing reduces diff noise and trims non-config boilerplate
+processing:
+  redaction:
+    enabled: false
+    patterns:
+      ### Passwords, tokens and keys (empty values are kept)
+      - search: '(?i)("(?:key\d+|psk|pin_code|ha1|rec_key_enc|(?:[^"\n]*[._-])?pass|[^"\n]*(?:passwd|password|passphrase|secret|token)|[^"\n]*(?:access|api|auth|encryption|private|tx)_?key)": )(?:"(?:[^"\\\n]|\\.)+"|\d+)'
+        replacement: '\1"<secret hidden>"'
+      ### KVS items with such a name, in the KVS itself and in scheduled KVS.Set calls
+      - search: '(?i)("(?:key": "|)(?:key\d*|psk|pin_code|(?:[^"\n]*[._-])?pass|[^"\n]*(?:passwd|password|passphrase|secret|token)|[^"\n]*(?:access|api|auth|encryption|private|tx)_?key)"(?:: \{|,)\n\s*"value": )(?:"(?:[^"\\\n]|\\.)+"|\d+)'
+        replacement: '\1"<secret hidden>"'
+      ### "key" is a secret, except for component keys ("bthomedevice:200") and names of KVS items (followed by "value")
+      - search: '("key": )"(?![a-z0-9_]+:\d+")(?:[^"\\\n]|\\.)+"(?!,\n\s*"value":)'
+        replacement: '\1"<secret hidden>"'
+      ### Credentials in URLs: http://user:password@host/ and ?token=...
+      - search: '://[^/?#\s"''`]+@'
+        replacement: '://<secret hidden>@'
+      - search: '(?i)([?&](?:key\d*|psk|pin_code|(?:[\w.-]*[._-])?pass|[\w.-]*(?:passwd|password|passphrase|secret|token)|[\w.-]*(?:access|api|auth|encryption|private|tx)_?key)=)[^&#\s"''`]+'
+        replacement: '\1<secret hidden>'
