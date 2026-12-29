@@ -622,6 +622,7 @@ http:
 | --- | ----------- | -------- | ------------- |
 | `http.headers` | Default headers sent on every request. | No | - |
 | `http.auth.type` | Authentication mode: `none`, `basic` (HTTP Basic auth) or `digest` (HTTP Digest auth) using the device `username`/`password`. | No | `none` |
+| `http.auth.username` | Username for devices with a fixed user. | No | Device `username` |
 | `http.requests` | List of requests whose response bodies form the stored configuration. Each request supports `method`, `path`, `headers`, `params`, one of `form`/`json`/`body`, `label`, `expected_status`, `show_command_in_config` and the keys below. | **Yes** | - |
 | `http.requests[].store` | Set to `false` for requests whose response isn't part of the config (login, lookups). | No | `true` |
 | `http.requests[].extract` | Values to read from the response for later requests, as `<name>: { json: "<dot.path>" }` or `<name>: { regex: "<pattern>" }` (first capture group; `html_unescape: true` decodes entities like `&amp;`). The request fails if a value is missing. | No | - |

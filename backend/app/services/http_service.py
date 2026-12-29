@@ -192,11 +192,13 @@ class HTTPService:
         ### Basic or Digest auth is applied at the client level
         auth_config = http_config.get("auth") or {}
         auth_type = str(auth_config.get("type", "none")).strip().lower()
+        ### 'auth.username' is for devices with a fixed user
+        auth_username = str(auth_config.get("username") or context.get("username", ""))
         client_auth: httpx.Auth | None = None
         if auth_type == "basic":
-            client_auth = httpx.BasicAuth(context.get("username", ""), context.get("password", ""))
+            client_auth = httpx.BasicAuth(auth_username, context.get("password", ""))
         elif auth_type == "digest":
-            client_auth = httpx.DigestAuth(context.get("username", ""), context.get("password", ""))
+            client_auth = httpx.DigestAuth(auth_username, context.get("password", ""))
         elif auth_type != "none":
             raise ValueError(f"Unknown HTTP auth type '{auth_type}' (expected none, basic or digest)")
 
