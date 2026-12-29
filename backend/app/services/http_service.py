@@ -341,6 +341,7 @@ class HTTPService:
         processing_rules = vendor_service.get_processing_rules(vendor_id)
 
         base_url = f"{scheme}://{self._format_url_host(context['host'])}:{port}"
+        context["base_url"] = str(httpx.URL(base_url)) # for {{ base_url }} vars in the vendor files
         base_headers = {
             str(key): str(val)
             for key, val in dict(self._render_placeholders(http_config.get("headers", {}) or {}, context)).items()
