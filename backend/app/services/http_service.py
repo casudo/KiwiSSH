@@ -7,6 +7,8 @@ import xml.etree.ElementTree as ET
 from typing import Any
 from urllib.parse import quote
 
+from cryptography.hazmat.primitives.asymmetric import padding
+from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
 from app.core import Settings, get_settings
 from app.models.device import DeviceBase
@@ -55,6 +57,14 @@ class HTTPService:
         if ":" in host and not host.startswith("["):
             return f"[{host.replace('%', '%25')}]"
         return host
+
+    @staticmethod
+    def _encrypt_text(text: str, public_key: str) -> str:
+        """Encrypt text with the RSA public key (PEM) of the device and return it as hex, like the login form of its web interface."""
+        try:
+            return load_pem_public_key(public_key.encode()).encrypt(text.encode(), padding.PKCS1v15()).hex()
+        except ValueError as ex:
+            raise RuntimeError("Can't encrypt with the public key of the device (invalid key or text too long)") from ex
 
     @staticmethod
     def _build_request_kwargs(step: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
@@ -253,6 +263,10 @@ class HTTPService:
         device: DeviceBase,
     ) -> dict[str, Any] | None:
         """Make the request of a step and return its output, or None if there is nothing to store."""
+        ### Encrypted values become placeholders for this request
+        for name, spec in (step.get("encrypt") or {}).items():
+            context[str(name)] = self._encrypt_text(**self._render_placeholders(spec, context))
+
         request_kwargs = self._build_request_kwargs(step, context)
         label = str(step.get("label") or f"{request_kwargs['method']} {request_kwargs['url']}")
         label = self._render_placeholders(label, context).strip()
