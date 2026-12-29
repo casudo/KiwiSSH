@@ -115,6 +115,7 @@
 | HP                       | Comware                                                                                                                                     | [hp_comware.yaml](/backend/config/vendors/hp_comware.yaml)                                 |                                                                          |
 | HP | MSA | [hp_msa.yaml](/backend/config/vendors/hp_msa.yaml) | |
 | HP | MSM (Wireless Controller) | [hp_msm.yaml](/backend/config/vendors/hp_msm.yaml) | | 
+| HP                       | Instant On 1930                                                                                                                             | [hp_instanton1930.yaml](/backend/config/vendors/hp_instanton1930.yaml)                     | See [HPE Networking Instant On 1930](#hpe-networking-instant-on-1930)    |
 | H3C                      | S6520X                                                                                                                                      | [h3c_s6520x.yaml](/backend/config/vendors/h3c_s6520x.yaml)                                 |                                                                          |
 | Huawei                   | VRP                                                                                                                                         | [huawei_vrp.yaml](/backend/config/vendors/huawei_vrp.yaml)                                 | Versatile Routing Platform                                               |
 | Huawei                   | SmartAX series                                                                                                                              | [huawei_smartax.yaml](/backend/config/vendors/huawei_smartax.yaml)                         |                                                                          |
@@ -336,6 +337,15 @@ Use [aruba_aosw.yaml](/backend/config/vendors/aruba_aosw.yaml).
 [AOS-CX](https://arubanetworking.hpe.com/techdocs/AOS-CX/help_portal/Content/home.htm) is the operating system for the newer CX-Series.
 
 Use [aruba_aoscx.yaml](/backend/config/vendors/aruba_aoscx.yaml).
+
+## HPE Networking Instant On 1930
+
+The Instant On 1930 switches (formerly Aruba Instant On) have no CLI. KiwiSSH logs in to the web interface, downloads the startup-config and logs out. Changes that haven't been saved on the switch are not part of the backup.
+
+Use `protocol: http`. HTTPS doesn't work, because the switch doesn't close TLS connections properly.
+
+> [!WARNING]
+> The connection is not encrypted. The switch only encrypts the credentials (if password encryption is enabled, which is the default), but not the configuration.
 
 ## Juniper JunOS
 
