@@ -612,6 +612,7 @@ http:
       store: false                   # not part of the stored config
       extract:
         api_key: { json: "token" }   # or { regex: '<key>([^<]+)</key>' }
+      logout: { path: "/api/logout" } # sent at the end, also if a later request fails
     - label: "configuration"
       path: "/api/config"
       headers: { X-API-Key: "{{ api_key }}" }
@@ -655,7 +656,7 @@ http:
 | `http.requests` | List of requests whose response bodies form the stored configuration. Each request supports `method`, `path`, `headers`, `params`, one of `form`/`json`/`body`, `label`, `expected_status`, `show_command_in_config` and the keys below. | **Yes** | - |
 | `http.requests[].store` | Set to `false` for requests whose response isn't part of the config (login, lookups). | No | `true` |
 | `http.requests[].extract` | Values to read from the response for later requests, as `<name>: { json: "<dot.path>" }` (`.` is the whole response) or `<name>: { regex: "<pattern>" }` (first capture group; `html_unescape: true` decodes entities like `&amp;`). The request fails if a value is missing. | No | - |
-| `http.requests[].when` | Only run the request if an extracted list or object contains an item, as `{ <name>: "<item>" }`. | No | - |
+| `http.requests[].logout` | For login requests: request that ends the session, with the same keys as a normal request (`method`, `path`, `headers`, ...). It is sent after all other requests, also if one of them failed. Not sent if the login itself failed. A failed logout only logs a warning. | No | - |
 | `http.requests[].for_each` | Name of an extracted list of objects. Runs the request once per object, whose fields can be used as placeholders. | No | - |
 | `http.requests[].pagination` | For JSON responses that are split into pages. All pages are requested with the query parameter `offset` and joined. `items` is the key of the list, object or text to join. `total` is the key of the full size or use `remaining` for the key of the size left after the page. | No | - |
 | `http.requests[].select` | JSON path of a single value to store instead of the whole response. | No | - |

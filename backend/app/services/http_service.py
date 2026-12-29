@@ -293,6 +293,14 @@ class HTTPService:
             "show_command_in_config": bool(step.get("show_command_in_config", False)),
         }
 
+    async def _logout(self, client: httpx.AsyncClient, step: dict[str, Any], context: dict[str, Any], device: DeviceBase) -> None:
+        """End the session on the device."""
+        try:
+            response = await client.request(**self._build_request_kwargs(step, context))
+            self._validate_status(response, step)
+        except (httpx.HTTPError, RuntimeError) as ex:
+            logger.warning("Logout from device '%s' failed: %s", device.device_name, ex)
+
     async def _collect_vendor_config(
         self,
         device: DeviceBase,
@@ -358,11 +366,18 @@ class HTTPService:
         ) as client:
 
             ### Config requests whose responses form the stored configuration
-            for step in request_steps:
-                for step_context in self._get_step_contexts(step, context):
-                    output = await self._run_step(client, step, step_context, device)
-                    if output:
-                        captured_output.append(output)
+            logout: dict[str, Any] | None = None
+            try:
+                for step in request_steps:
+                    for step_context in self._get_step_contexts(step, context):
+                        output = await self._run_step(client, step, step_context, device)
+                        if output:
+                            captured_output.append(output)
+                        logout = step.get("logout") or logout
+            finally:
+                ### Also log out if a request failed
+                if logout:
+                    await self._logout(client, logout, context, device)
 
         ### Assemble config body from every request's full response (mirrors SSH/Telnet body)
         config_outputs: list[str] = []
