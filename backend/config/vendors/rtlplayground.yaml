@@ -1,0 +1,50 @@
+### RTLPlayground Vendor Configuration
+
+### Backs up switches running the RTLPlayground firmware (https://github.com/RTLPlayground/firmware) via their web interface.
+### Use 'protocol: http', the firmware doesn't support HTTPS. Only the password is used.
+
+vendor:
+  id: "rtlplayground"
+  name: "RTLPlayground"
+  description: "RTL8372/RTL8373 switches running the RTLPlayground firmware, configuration via the web interface"
+
+### HTTP(S) backup definition
+http:
+  requests:
+    ### Log in, the session cookie is kept for the next requests
+    ## Not sent as 'form', because it encodes spaces as '+', which not every firmware version decodes
+    - label: "login"
+      method: "POST"
+      path: "/login"
+      headers:
+        Content-Type: "application/x-www-form-urlencoded"
+      body: "pwd={{ password | urlencode }}"
+      store: false
+
+    ### Hardware, firmware and SFP modules. Fails with status 401 if the password is wrong
+    - label: "/information.json"
+      path: "/information.json"
+      format: "json"
+      show_command_in_config: true
+      exclude:
+        - "uptime"
+        - "chip_temp"
+
+    ### Startup configuration
+    - label: "/config"
+      path: "/config"
+      show_command_in_config: true
+
+    ### Commands since the last start or save, not stored if empty
+    - label: "/cmd_log (unsaved changes)"
+      path: "/cmd_log"
+      show_command_in_config: true
+
+### Configuration processing rules
+## Processing reduces diff noise and trims non-config boilerplate
+processing:
+  redaction:
+    enabled: false
+    patterns:
+      - search: '^([ \t]*passwd[ \t]+).+'
+        replacement: '\1<secret hidden>'
