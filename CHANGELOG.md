@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Huawei SmartAX: add pagination pattern for "---- More ( Press 'Q' to break ) ----" (thanks to @jhonnyzp)
 - Added Ubiquiti UISP Switch model (thanks to @jhonnyzp)
 - Shelly Gen1 and Gen2+ (Gen2, Gen3, Gen4) vendors (thanks to @jechtom)
+- Raritan Xerus (PX3, PX4 PDUs) vendor (thanks to @jof)
 - HTTP vendor files: support for JSON APIs with `format: json`, `exclude`, `select`, `pagination`, `when` and `for_each`, and `auth.username` for devices with a fixed user
 
 ### Changed

@@ -1,0 +1,44 @@
+### Raritan Xerus Vendor Configuration
+
+### Downloads the raw configuration (raw_config.txt) of PDUs and transfer switches running Xerus firmware.
+### Use 'protocol: https' (and 'verify_ssl: false' for a self-signed certificate).
+### The user needs the 'Administrator Privileges', other users can't download the raw configuration.
+
+vendor:
+  id: "raritan_xerus"
+  name: "Raritan Xerus"
+  description: "Raritan PDUs and transfer switches running Xerus firmware (PX3, PX4), raw configuration download via HTTPS"
+
+### HTTP(S) backup definition
+http:
+  auth:
+    type: "basic"
+  requests:
+    ### Download the raw configuration
+    ## The 'extract' only checks the response for a 'key=value' line, so an error or login page fails the backup instead of being stored
+    - label: "raw configuration"
+      path: "/cgi-bin/raw_config_download.cgi"
+      extract:
+        config_line:
+          regex: '(?m)^[^\s=<]+='
+
+### Configuration processing rules
+## Processing reduces diff noise and trims non-config boilerplate
+processing:
+  strip_patterns:
+    - '^#INTERNAL#' # energy counters, session history, ...
+  redaction:
+    enabled: false
+    patterns:
+      ### Multi-line secrets: key<<EOF ... EOF
+      - search: '(?is)^((?:#\S* +)?[^=<\s]*(?:community|passw|pwd|phrase|psk|secret|private_key|hash)[^=<.\s]*)<<(\S+)\n.*?^\2$'
+        replacement: '\1=<secret hidden>'
+      ### SNMP communities, passwords, password hashes and passphrases (empty values and 0/1 flags are kept)
+      - search: '(?i)^((?:#\S* +)?[^=<\s]*(?:community|passw|pwd|phrase|psk|secret|private_key|hash)[^=<.\s]*)=(?![01]?$).+$'
+        replacement: '\1=<secret hidden>'
+      ### Encrypted values of any other key
+      - search: '=encrypted:.+$'
+        replacement: '=<secret hidden>'
+      ### Private keys, e.g. of the TLS certificate
+      - search: '(?s)-----BEGIN ([A-Z ]*PRIVATE KEY)-----.*?-----END \1-----'
+        replacement: '<secret hidden>'
