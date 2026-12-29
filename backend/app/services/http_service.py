@@ -5,6 +5,7 @@ import logging
 import re
 import xml.etree.ElementTree as ET
 from typing import Any
+from urllib.parse import quote
 
 
 from app.core import Settings, get_settings
@@ -28,13 +29,16 @@ class HTTPService:
 
     @staticmethod
     def _render_placeholders(value: Any, context: dict[str, Any]) -> Any:
-        """Recursively substitute '{{ key }}' placeholders using the given context."""
+        """Recursively substitute '{{ key }}' and '{{ key | urlencode }}' placeholders using the given context."""
+        def get_value(match: re.Match[str]) -> str:
+            name, urlencode = match.groups()
+            if name not in context:
+                return match.group(0)
+            return quote(str(context[name]), safe="") if urlencode else str(context[name])
+
         if isinstance(value, str):
             ### Matches placeholder tokens like "{{ username }}" (whitespace insensitive)
-            return re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}").sub(
-                lambda match: str(context.get(match.group(1), match.group(0))),
-                value,
-            )
+            return re.sub(r"\{\{\s*([a-zA-Z0-9_]+)\s*(\|\s*urlencode\s*)?\}\}", get_value, value)
         if isinstance(value, dict):
             return {key: HTTPService._render_placeholders(item, context) for key, item in value.items()}
         if isinstance(value, list):
