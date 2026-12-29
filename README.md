@@ -625,8 +625,13 @@ http:
 | `http.auth.username` | Username for devices with a fixed user. | No | Device `username` |
 | `http.requests` | List of requests whose response bodies form the stored configuration. Each request supports `method`, `path`, `headers`, `params`, one of `form`/`json`/`body`, `label`, `expected_status`, `show_command_in_config` and the keys below. | **Yes** | - |
 | `http.requests[].store` | Set to `false` for requests whose response isn't part of the config (login, lookups). | No | `true` |
-| `http.requests[].extract` | Values to read from the response for later requests, as `<name>: { json: "<dot.path>" }` or `<name>: { regex: "<pattern>" }` (first capture group; `html_unescape: true` decodes entities like `&amp;`). The request fails if a value is missing. | No | - |
-| `http.requests[].format` | `xml`: pretty-print the stored response, so the diff of a single-line XML response shows the changed lines. The request fails if the response isn't valid XML. | No | - |
+| `http.requests[].extract` | Values to read from the response for later requests, as `<name>: { json: "<dot.path>" }` (`.` is the whole response) or `<name>: { regex: "<pattern>" }` (first capture group; `html_unescape: true` decodes entities like `&amp;`). The request fails if a value is missing. | No | - |
+| `http.requests[].when` | Only run the request if an extracted list or object contains an item, as `{ <name>: "<item>" }`. | No | - |
+| `http.requests[].for_each` | Name of an extracted list of objects. Runs the request once per object, whose fields can be used as placeholders. | No | - |
+| `http.requests[].pagination` | For JSON responses that are split into pages. All pages are requested with the query parameter `offset` and joined. `items` is the key of the list, object or text to join. `total` is the key of the full size or use `remaining` for the key of the size left after the page. | No | - |
+| `http.requests[].select` | JSON path of a single value to store instead of the whole response. | No | - |
+| `http.requests[].format` | Pretty-print the stored response, so the diff of a single-line response shows the changed lines: `xml` or `json` (with sorted keys). The request fails if the response isn't valid. | No | - |
+| `http.requests[].exclude` | JSON paths to remove from the stored response, e.g. runtime state (`relays.*.state`). `*` matches every item. Requires `format: json`. | No | - |
 
 > [!NOTE]
 > Every request (except `store: false`) stores its response body as a normal config backup. `show_command_in_config` and the `processing` rules (e.g. `strip_patterns`, `redaction`) behave the same way as for SSH/Telnet backups, so HTTP-fetched configs are stored and processed consistently.

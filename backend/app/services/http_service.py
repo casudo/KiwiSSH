@@ -117,7 +117,9 @@ class HTTPService:
                 value = json.loads(body)
             except json.JSONDecodeError as ex:
                 raise RuntimeError(f"Response of '{label}' is not valid JSON") from ex
-            for key in str(spec["json"]).split("."):
+            ### '.' is the whole response
+            keys = [] if spec["json"] == "." else str(spec["json"]).split(".")
+            for key in keys:
                 if not isinstance(value, dict) or key not in value:
                     raise RuntimeError(f"Response of '{label}' has no JSON value at '{spec['json']}'")
                 value = value[key]
@@ -147,6 +149,149 @@ class HTTPService:
         ### Re-add the XML declaration, ElementTree doesn't keep it
         declaration = re.match(r"<\?xml[^>]*\?>", stripped)
         return f"{declaration.group(0)}\n{rendered}" if declaration else rendered
+
+    @staticmethod
+    def _remove_json_value(data: Any, path: str) -> None:
+        """Remove the value at a dot path like 'relays.*.ison', where '*' is every item. A missing path is ignored."""
+        key, _, rest = path.partition(".")
+        if key == "*" and isinstance(data, (list, dict)):
+            for item in data.values() if isinstance(data, dict) else data:
+                HTTPService._remove_json_value(item, rest)
+        elif isinstance(data, dict) and key in data:
+            if rest:
+                HTTPService._remove_json_value(data[key], rest)
+            else:
+                del data[key]
+
+    @staticmethod
+    def _pretty_print_json(text: str, label: str, exclude: list[str]) -> str:
+        """Pretty-print a JSON response with sorted keys and without the 'exclude' paths."""
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as ex:
+            raise RuntimeError(f"Response of '{label}' is not valid JSON") from ex
+        for path in exclude:
+            HTTPService._remove_json_value(data, str(path))
+        return json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False)
+
+    @staticmethod
+    def _get_step_contexts(step: dict[str, Any], context: dict[str, Any]) -> list[dict[str, Any]]:
+        """Return the placeholder values for every run of a request step. Without 'when' and 'for_each' it runs once.
+
+        - when: {methods: "Script.List"} -> skip the request, unless the extracted 'methods' contain "Script.List"
+        - for_each: "scripts" -> one run per object of the extracted list 'scripts', its fields become placeholders
+        """
+        try:
+            ### when
+            for name, item in (step.get("when") or {}).items():
+                if item not in context[name]:
+                    logger.debug("Skipping HTTP request '%s': '%s' doesn't contain '%s'", step.get("label"), name, item)
+                    return []
+            ### for_each
+            if step.get("for_each"):
+                return [{**context, **item} for item in context[step["for_each"]]]
+        except KeyError as ex:
+            raise ValueError(f"'when' or 'for_each' needs {ex}, which no earlier request has extracted") from ex
+        return [context]
+
+    async def _request_pages(
+        self,
+        client: httpx.AsyncClient,
+        step: dict[str, Any],
+        request_kwargs: dict[str, Any],
+        label: str,
+    ) -> str:
+        """Request a JSON response that is split into pages and return it as one JSON text.
+
+        'pagination' names the keys of the response: 'items' is the list, object or text to join and 'total' its full size.
+        Devices that return the size left after the page instead use 'remaining'.
+        """
+        paging = step["pagination"]
+        joined: Any = None
+        total: int | None = None
+        offset = 0
+
+        ### Loop through pages until all items are retrieved
+        while total is None or offset < total:
+            params = {**request_kwargs.get("params", {}), "offset": str(offset)}
+            response = await client.request(**{**request_kwargs, "params": params})
+            self._validate_status(response, step)
+
+            try:
+                ### Text is split by bytes, so a page may end within a character. Such a character is only valid once joined
+                page = json.loads(response.content.decode("utf-8", "surrogateescape"))
+                items = page[paging["items"]]
+                if isinstance(items, str):
+                    items = items.encode("utf-8", "surrogateescape")
+                end = offset + len(items)
+                page_total = int(page[paging["total"]] if "total" in paging else end + page[paging["remaining"]])
+            except (ValueError, KeyError, TypeError) as ex:
+                raise RuntimeError(f"Response of '{label}' is not a valid page: {ex!r}") from ex
+
+            if joined is None:
+                joined, total = items, page_total
+            else:
+                joined = joined | items if isinstance(items, dict) else joined + items
+
+            ### NEVER store an incomplete config
+            wrong_page = page.get("offset", offset) != offset
+            if wrong_page or page_total != total or end > total or (not items and end < total):
+                raise RuntimeError(f"Response of '{label}' is incomplete or changed during the download")
+            offset = end
+
+        return json.dumps({paging["items"]: joined.decode("utf-8") if isinstance(joined, bytes) else joined})
+
+    async def _run_step(
+        self,
+        client: httpx.AsyncClient,
+        step: dict[str, Any],
+        context: dict[str, Any],
+        device: DeviceBase,
+    ) -> dict[str, Any] | None:
+        """Make the request of a step and return its output, or None if there is nothing to store."""
+        request_kwargs = self._build_request_kwargs(step, context)
+        label = str(step.get("label") or f"{request_kwargs['method']} {request_kwargs['url']}")
+        label = self._render_placeholders(label, context).strip()
+        logger.debug("HTTP backup request for '%s': %s", device.device_name, label)
+
+        ### Make the HTTP request
+        if step.get("pagination"):
+            body = await self._request_pages(client, step, request_kwargs, label)
+        else:
+            response = await client.request(**request_kwargs)
+            self._validate_status(response, step)
+            body = response.text
+
+        ### Extracted values become placeholders for the following requests
+        for name, spec in (step.get("extract") or {}).items():
+            context[str(name)] = self._read_response_value(spec, body, label)
+
+        ### 'store: false' -> skip storing this output
+        if not step.get("store", True):
+            return None
+
+        ### 'select' stores a single value of a JSON response
+        output = body
+        if step.get("select"):
+            value = self._read_response_value({"json": step["select"]}, body, label)
+            output = value if isinstance(value, str) else json.dumps(value)
+
+        ### 'format' pretty-prints a single-line response, so its diff shows the changed lines
+        output_format = str(step.get("format") or "").strip().lower()
+        if output_format == "xml":
+            output = self._pretty_print_xml(output, label)
+        elif output_format == "json":
+            output = self._pretty_print_json(output, label, step.get("exclude") or [])
+        elif output_format:
+            raise ValueError(f"Unknown format '{step['format']}' of request '{label}' (expected: xml or json)")
+
+        if not output.strip():
+            return None
+        return {
+            "command": label,
+            "output": output,
+            "show_command_in_config": bool(step.get("show_command_in_config", False)),
+        }
 
     async def _collect_vendor_config(
         self,
@@ -214,36 +359,10 @@ class HTTPService:
 
             ### Config requests whose responses form the stored configuration
             for step in request_steps:
-                request_kwargs = self._build_request_kwargs(step, context)
-                label = str(step.get("label") or f"{request_kwargs['method']} {request_kwargs['url']}").strip()
-                logger.debug("HTTP backup request for '%s': %s", device.device_name, label)
-
-                ### Make the HTTP request
-                response = await client.request(timeout=default_timeout, **request_kwargs)
-                self._validate_status(response, step)
-
-                ### Extracted values (e.g. a session ID or API key) become placeholders for the following requests
-                for name, spec in (step.get("extract") or {}).items():
-                    context[str(name)] = self._read_response_value(spec, response.text, label)
-
-                ### 'store: false' -> skip storing this output
-                if not step.get("store", True):
-                    continue
-
-                output = response.text
-
-                ### 'format: xml' pretty-prints a single-line XML response, so its diff shows the changed lines
-                if step.get("format") is not None:
-                    if str(step["format"]).strip().lower() != "xml":
-                        raise ValueError(f"Unknown format '{step['format']}' of request '{label}' (expected: xml)")
-                    output = self._pretty_print_xml(output, label)
-
-                if output and output.strip():
-                    captured_output.append({
-                        "command": label,
-                        "output": output,
-                        "show_command_in_config": bool(step.get("show_command_in_config", False)),
-                    })
+                for step_context in self._get_step_contexts(step, context):
+                    output = await self._run_step(client, step, step_context, device)
+                    if output:
+                        captured_output.append(output)
 
         ### Assemble config body from every request's full response (mirrors SSH/Telnet body)
         config_outputs: list[str] = []
