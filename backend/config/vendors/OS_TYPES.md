@@ -140,6 +140,7 @@
 | NEC | NEC IX | [nec_necix.yaml](/backend/config/vendors/nec_necix.yaml) | |
 | Netgate | TNSR | [netgate_tnsr.yaml](/backend/config/vendors/netgate_tnsr.yaml) | |
 | Netgear | Netgear Switches | [netgear_netgear.yaml](/backend/config/vendors/netgear_netgear.yaml) | |
+| Netgear                  | Smart Managed Pro (without CLI)                                                                                              | [netgear_smartmanagedpro.yaml](/backend/config/vendors/netgear_smartmanagedpro.yaml)       | See [Netgear Smart Managed Pro](#netgear-smart-managed-pro)              |
 | Netonix | WISP Switch | [netonix_netonix.yaml](/backend/config/vendors/netonix_netonix.yaml) | |
 | Nokia                    | SR OS (TiMOS)                                                                                                                               | [alcatel_sros.yaml](/backend/config/vendors/alcatel_sros.yaml)                             | Same model as Alcatel-Lucent SROS                                        |
 | Nokia                    | SR OS Model-Driven CLI                                                                                                                      | [nokia_srosmd.yaml](/backend/config/vendors/nokia_srosmd.yaml)                             | SR OS >= 16.1.R1 in MD-CLI mode (7705 SAR, 7210 SAS, 7450 ESS, 7750 SR, 7950 XRS, NSP) |
@@ -402,6 +403,12 @@ Create a key pair, save the public key (id_ed25519.pub) and save it on flash. Cr
 ```
 
 KiwiSSH can now retrieve your configuration!
+
+## Netgear Smart Managed Pro
+
+Some Smart Managed Pro switches (e.g. XS712Tv2) can only be managed via their web interface. KiwiSSH logs in, exports the startup-config as text ("Maintenance > Export > HTTP File Export") and logs out. The export doesn't change the configuration of the switch. Changes that haven't been saved on the switch are not part of the backup.
+
+Use `protocol: http` or `protocol: https`. Only the password is used, the username is ignored. KiwiSSH can't detect a wrong password during the login, the backup fails at the `startup-config` request instead. For Netgear switches with a CLI, use [netgear_netgear.yaml](/backend/config/vendors/netgear_netgear.yaml) instead.
 
 ## Palo Alto PanOS API
 

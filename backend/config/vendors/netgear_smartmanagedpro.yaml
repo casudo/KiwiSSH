@@ -1,0 +1,85 @@
+### Netgear Smart Managed Pro Vendor Configuration
+
+### Logs in to the web interface, exports the startup-config as text and logs out.
+### Only the password is used. For Netgear switches with a CLI, use netgear_netgear.yaml instead.
+
+vendor:
+  id: "netgear_smartmanagedpro"
+  name: "Netgear Smart Managed Pro"
+  description: "Netgear Smart Managed Pro switches without CLI, startup-config via the web interface"
+
+### HTTP(S) backup definition
+## The switch answers requests without a 'Referer' header with status 403
+http:
+  requests:
+    ### Open the main page first, it sets up the web session
+    - label: "main page"
+      path: "/"
+      store: false
+
+    - label: "login"
+      method: "POST"
+      path: "/v1/base/cheetah_login.html"
+      headers:
+        Referer: "{{ base_url }}/"
+      form:
+        pwd: "{{ password }}"
+        err_flag: "0"
+        err_msg: ""
+        submt: ""
+      store: false
+      logout:
+        method: "POST"
+        path: "/v1/base/status.html"
+        headers:
+          Referer: "{{ base_url }}/v1/base/web_main.html"
+        form:
+          sessionID: ""
+
+    - label: "export page"
+      path: "/v1/HTTPFileUpload.html"
+      headers:
+        Referer: "{{ base_url }}/v1/base/web_main.html"
+      store: false
+
+    ### Form of "Maintenance > Export > HTTP File Export" with file type "Text Configuration", redirects to the file
+    ## The 'extract' only checks that the response starts like a configuration ('!'), so an error or login page fails the backup instead of being stored
+    - label: "startup-config"
+      method: "POST"
+      path: "/v1/HTTPFileUpload.html/a1"
+      headers:
+        Referer: "{{ base_url }}/v1/HTTPFileUpload.html"
+      form:
+        v_1_1_1: "HTTP"
+        v_1_1_2: "startup-config"
+        v_1_2_1: "Text Configuration"
+        v_1_3_2: "image1"
+        v_1_4_1: "startup-config"
+        v_1_4_2: "startup-config"
+        v_1_5_1: "1"
+        submit_flag: "8"
+        submit_target: "HTTPFileUpload.html"
+        err_flag: "0"
+        err_msg: ""
+        clazz_information: "HTTPFileUpload.html"
+      extract:
+        config_start:
+          regex: '\A\s*!'
+
+### Configuration processing rules
+## Processing reduces diff noise and trims non-config boilerplate
+processing:
+  strip_patterns:
+    - '^!System Up Time'
+    - '^!Current SNTP Synchronized Time:'
+    - '^!Current System Time:'
+  redaction:
+    enabled: false
+    patterns:
+      - search: 'password (?:"[^"\n]*"|\S+)'
+        replacement: 'password <secret hidden>'
+      - search: 'encrypted (?:"[^"\n]*"|\S+)'
+        replacement: 'encrypted <secret hidden>'
+      ### snmp-server community [ipaddr <ip> | ipmask <mask> | ro | rw | mode] <community>
+      - search: '^(snmp-server community (?:(?:ipaddr|ipmask) \S+ |(?:ro|rw|mode) )?)(?:"[^"\n]*"|\S+)'
+        replacement: '\1<secret hidden>'

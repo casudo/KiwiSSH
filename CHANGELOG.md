@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Shelly Gen1 and Gen2+ (Gen2, Gen3, Gen4) vendors (thanks to @jechtom)
 - Raritan Xerus (PX3, PX4 PDUs) vendor (thanks to @jof)
 - HPE Networking Instant On 1930 model (thanks to @dreamworks)
+- Netgear Smart Managed Pro (without CLI) vendors via their web interface (thanks to @dreamworks)
 - HTTP vendor files: support for JSON APIs with `format: json`, `exclude`, `select`, `pagination`, `when` and `for_each`, and `auth.username` for devices with a fixed user
 - HTTP vendor files: `logout` to end the session after a login, `encrypt` for logins with RSA encrypted credentials, and the placeholders `{{ base_url }}` and `{{ <name> | urlencode }}`
 
