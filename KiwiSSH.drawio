@@ -2591,7 +2591,7 @@
         <mxCell id="KA3987In3EKkyXAxe5Wi-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=15;" value="_build_request_kwargs()" vertex="1">
           <mxGeometry height="50" width="200" x="605" y="2715" as="geometry" />
         </mxCell>
-        <mxCell id="tBWHpq-4haofu8fuHFET-18" edge="1" parent="1" source="kiwi-http-15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="tBWHpq-4haofu8fuHFET-10">
+        <mxCell id="tBWHpq-4haofu8fuHFET-18" edge="1" parent="1" source="kiwi-http-15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="kiwi-http-39">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="590" y="3290" />
@@ -2599,7 +2599,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="kiwi-http-20" connectable="0" parent="tBWHpq-4haofu8fuHFET-18" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="after all request steps" vertex="1">
-          <mxGeometry relative="1" x="0.05" as="geometry">
+          <mxGeometry relative="1" x="-0.3" as="geometry">
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
@@ -2811,11 +2811,24 @@
         <mxCell id="kiwi-http-36" edge="1" parent="1" source="kiwi-http-24" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="kiwi-http-25">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="kiwi-http-37" edge="1" parent="1" source="kiwi-http-24" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="tBWHpq-4haofu8fuHFET-10">
+        <mxCell id="kiwi-http-37" edge="1" parent="1" source="kiwi-http-24" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.95;entryY=0;entryDx=0;entryDy=0;" target="kiwi-http-39">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="kiwi-http-38" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=15;" value="_encrypt_text()&lt;br&gt;&lt;i&gt;with the public key of the device&lt;/i&gt;" vertex="1">
+          <mxGeometry height="55" width="240" x="950" y="2637.5" as="geometry" />
+        </mxCell>
+        <mxCell id="kiwi-http-39" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=15;" value="_logout()&lt;br&gt;&lt;i&gt;if the login has a &#39;logout&#39;,&lt;br&gt;also after a failed request&lt;/i&gt;" vertex="1">
+          <mxGeometry height="70" width="210" x="630" y="3255" as="geometry" />
+        </mxCell>
+        <mxCell id="kiwi-http-40" edge="1" parent="1" source="kiwi-http-39" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="tBWHpq-4haofu8fuHFET-10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="kiwi-http-41" edge="1" parent="1" source="kiwi-http-22" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="kiwi-http-38">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="kiwi-http-42" connectable="0" parent="kiwi-http-41" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="for each &#39;encrypt&#39; value" vertex="1">
           <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="830" y="3290" />
-            </Array>
+            <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
       </root>

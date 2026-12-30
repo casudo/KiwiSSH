@@ -5,7 +5,10 @@ import logging
 import re
 import xml.etree.ElementTree as ET
 from typing import Any
+from urllib.parse import quote
 
+from cryptography.hazmat.primitives.asymmetric import padding
+from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
 from app.core import Settings, get_settings
 from app.models.device import DeviceBase
@@ -28,13 +31,16 @@ class HTTPService:
 
     @staticmethod
     def _render_placeholders(value: Any, context: dict[str, Any]) -> Any:
-        """Recursively substitute '{{ key }}' placeholders using the given context."""
+        """Recursively substitute '{{ key }}' and '{{ key | urlencode }}' placeholders using the given context."""
+        def get_value(match: re.Match[str]) -> str:
+            name, urlencode = match.groups()
+            if name not in context:
+                return match.group(0)
+            return quote(str(context[name]), safe="") if urlencode else str(context[name])
+
         if isinstance(value, str):
             ### Matches placeholder tokens like "{{ username }}" (whitespace insensitive)
-            return re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}").sub(
-                lambda match: str(context.get(match.group(1), match.group(0))),
-                value,
-            )
+            return re.sub(r"\{\{\s*([a-zA-Z0-9_]+)\s*(\|\s*urlencode\s*)?\}\}", get_value, value)
         if isinstance(value, dict):
             return {key: HTTPService._render_placeholders(item, context) for key, item in value.items()}
         if isinstance(value, list):
@@ -51,6 +57,14 @@ class HTTPService:
         if ":" in host and not host.startswith("["):
             return f"[{host.replace('%', '%25')}]"
         return host
+
+    @staticmethod
+    def _encrypt_text(text: str, public_key: str) -> str:
+        """Encrypt text with the RSA public key (PEM) of the device and return it as hex, like the login form of its web interface."""
+        try:
+            return load_pem_public_key(public_key.encode()).encrypt(text.encode(), padding.PKCS1v15()).hex()
+        except ValueError as ex:
+            raise RuntimeError("Can't encrypt with the public key of the device (invalid key or text too long)") from ex
 
     @staticmethod
     def _build_request_kwargs(step: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
@@ -249,6 +263,10 @@ class HTTPService:
         device: DeviceBase,
     ) -> dict[str, Any] | None:
         """Make the request of a step and return its output, or None if there is nothing to store."""
+        ### Encrypted values become placeholders for this request
+        for name, spec in (step.get("encrypt") or {}).items():
+            context[str(name)] = self._encrypt_text(**self._render_placeholders(spec, context))
+
         request_kwargs = self._build_request_kwargs(step, context)
         label = str(step.get("label") or f"{request_kwargs['method']} {request_kwargs['url']}")
         label = self._render_placeholders(label, context).strip()
@@ -293,6 +311,14 @@ class HTTPService:
             "show_command_in_config": bool(step.get("show_command_in_config", False)),
         }
 
+    async def _logout(self, client: httpx.AsyncClient, step: dict[str, Any], context: dict[str, Any], device: DeviceBase) -> None:
+        """End the session on the device."""
+        try:
+            response = await client.request(**self._build_request_kwargs(step, context))
+            self._validate_status(response, step)
+        except (httpx.HTTPError, RuntimeError) as ex:
+            logger.warning("Logout from device '%s' failed: %s", device.device_name, ex)
+
     async def _collect_vendor_config(
         self,
         device: DeviceBase,
@@ -329,6 +355,7 @@ class HTTPService:
         processing_rules = vendor_service.get_processing_rules(vendor_id)
 
         base_url = f"{scheme}://{self._format_url_host(context['host'])}:{port}"
+        context["base_url"] = str(httpx.URL(base_url)) # for {{ base_url }} vars in the vendor files
         base_headers = {
             str(key): str(val)
             for key, val in dict(self._render_placeholders(http_config.get("headers", {}) or {}, context)).items()
@@ -358,11 +385,18 @@ class HTTPService:
         ) as client:
 
             ### Config requests whose responses form the stored configuration
-            for step in request_steps:
-                for step_context in self._get_step_contexts(step, context):
-                    output = await self._run_step(client, step, step_context, device)
-                    if output:
-                        captured_output.append(output)
+            logout: dict[str, Any] | None = None
+            try:
+                for step in request_steps:
+                    for step_context in self._get_step_contexts(step, context):
+                        output = await self._run_step(client, step, step_context, device)
+                        if output:
+                            captured_output.append(output)
+                        logout = step.get("logout") or logout
+            finally:
+                ### Also log out if a request failed
+                if logout:
+                    await self._logout(client, logout, context, device)
 
         ### Assemble config body from every request's full response (mirrors SSH/Telnet body)
         config_outputs: list[str] = []

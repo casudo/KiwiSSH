@@ -4,6 +4,7 @@ pydantic==2.14.3
 pydantic-settings==2.16.2
 python-dotenv==1.2.4
 asyncssh==2.24.1
+cryptography==51.0.1
 telnetlib3==5.0.2
 httpx==0.28.1
 gitpython==3.2.1

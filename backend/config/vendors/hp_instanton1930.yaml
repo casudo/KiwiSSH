@@ -1,0 +1,78 @@
+### HPE Networking Instant On 1930 Vendor Configuration
+
+### Logs in to the web interface, downloads the startup-config and logs out (these switches have no CLI).
+### Use 'protocol: http'. HTTPS doesn't work, because the switch doesn't close TLS connections properly.
+
+vendor:
+  id: "hp_instanton1930"
+  name: "HPE Instant On 1930"
+  description: "HPE Networking Instant On 1930 switches (formerly Aruba Instant On), startup-config via the web interface"
+
+### HTTP(S) backup definition
+http:
+  requests:
+    ### Public key and token to encrypt the credentials with
+    - label: "encryption settings"
+      path: "/device/wcd?%7BEncryptionSetting%7D"
+      store: false
+      extract:
+        encryption:
+          regex: '<passwEncryptEnable>(\d)</passwEncryptEnable>'
+        public_key:
+          regex: '<rsaPublicKey>([^<]*)</rsaPublicKey>'
+        token:
+          regex: '<loginToken>([^<]*)</loginToken>'
+
+    ### Log in with encrypted credentials (default setting of the switch)
+    ## The 'extract' only checks the response, so a failed login is reported as such
+    - label: "login"
+      path: "/hpe/config/system.xml?action=login&cred={{ credentials }}"
+      when:
+        encryption: "1"
+      encrypt:
+        credentials:
+          text: "user={{ username | urlencode }}&password={{ password | urlencode }}&ssd=true&token={{ token }}&"
+          public_key: "{{ public_key }}"
+      store: false
+      extract:
+        login_status:
+          regex: '<statusString>OK</statusString>'
+      logout:
+        path: "/System.xml?action=logout"
+
+    ### Log in if password encryption is disabled on the switch
+    - label: "login (not encrypted)"
+      path: "/hpe/config/system.xml?action=login&user={{ username | urlencode }}&password={{ password | urlencode }}&ssd=true&"
+      when:
+        encryption: "0"
+      store: false
+      extract:
+        login_status:
+          regex: '<statusString>OK</statusString>'
+      logout:
+        path: "/System.xml?action=logout"
+
+    ### Download the startup-config
+    ## The 'extract' only checks the response, because the switch sends error pages with status 200
+    - label: "startup-config"
+      path: "/hpe/http_download?action=3&ssd=4"
+      extract:
+        config_header:
+          regex: '\Aconfig-file-header'
+
+### Configuration processing rules
+## Processing reduces diff noise and trims non-config boilerplate
+processing:
+  redaction:
+    enabled: false
+    patterns:
+      - search: '^(snmp-server community) \S+'
+        replacement: '\1 <secret hidden>'
+      - search: '^(username \S+ password encrypted) \S+'
+        replacement: '\1 <secret hidden>'
+      - search: '^(enable password level \d+ encrypted) \S+'
+        replacement: '\1 <secret hidden>'
+      - search: '^((?:encrypted )?(?:radius|tacacs)-server (?:.* )?key) \S+'
+        replacement: '\1 <secret hidden>'
+      - search: '^((?:encrypted )?sntp authentication-key \d+ md5) \S+'
+        replacement: '\1 <secret hidden>'

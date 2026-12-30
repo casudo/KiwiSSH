@@ -115,6 +115,7 @@
 | HP                       | Comware                                                                                                                                     | [hp_comware.yaml](/backend/config/vendors/hp_comware.yaml)                                 |                                                                          |
 | HP | MSA | [hp_msa.yaml](/backend/config/vendors/hp_msa.yaml) | |
 | HP | MSM (Wireless Controller) | [hp_msm.yaml](/backend/config/vendors/hp_msm.yaml) | | 
+| HP                       | Instant On 1930                                                                                                                             | [hp_instanton1930.yaml](/backend/config/vendors/hp_instanton1930.yaml)                     | See [HPE Networking Instant On 1930](#hpe-networking-instant-on-1930)    |
 | H3C                      | S6520X                                                                                                                                      | [h3c_s6520x.yaml](/backend/config/vendors/h3c_s6520x.yaml)                                 |                                                                          |
 | Huawei                   | VRP                                                                                                                                         | [huawei_vrp.yaml](/backend/config/vendors/huawei_vrp.yaml)                                 | Versatile Routing Platform                                               |
 | Huawei                   | SmartAX series                                                                                                                              | [huawei_smartax.yaml](/backend/config/vendors/huawei_smartax.yaml)                         |                                                                          |
@@ -139,6 +140,7 @@
 | NEC | NEC IX | [nec_necix.yaml](/backend/config/vendors/nec_necix.yaml) | |
 | Netgate | TNSR | [netgate_tnsr.yaml](/backend/config/vendors/netgate_tnsr.yaml) | |
 | Netgear | Netgear Switches | [netgear_netgear.yaml](/backend/config/vendors/netgear_netgear.yaml) | |
+| Netgear                  | Smart Managed Pro (without CLI)                                                                                              | [netgear_smartmanagedpro.yaml](/backend/config/vendors/netgear_smartmanagedpro.yaml)       | See [Netgear Smart Managed Pro](#netgear-smart-managed-pro)              |
 | Netonix | WISP Switch | [netonix_netonix.yaml](/backend/config/vendors/netonix_netonix.yaml) | |
 | Nokia                    | SR OS (TiMOS)                                                                                                                               | [alcatel_sros.yaml](/backend/config/vendors/alcatel_sros.yaml)                             | Same model as Alcatel-Lucent SROS                                        |
 | Nokia                    | SR OS Model-Driven CLI                                                                                                                      | [nokia_srosmd.yaml](/backend/config/vendors/nokia_srosmd.yaml)                             | SR OS >= 16.1.R1 in MD-CLI mode (7705 SAR, 7210 SAS, 7450 ESS, 7750 SR, 7950 XRS, NSP) |
@@ -338,6 +340,15 @@ Use [aruba_aosw.yaml](/backend/config/vendors/aruba_aosw.yaml).
 
 Use [aruba_aoscx.yaml](/backend/config/vendors/aruba_aoscx.yaml).
 
+## HPE Networking Instant On 1930
+
+The Instant On 1930 switches (formerly Aruba Instant On) have no CLI. KiwiSSH logs in to the web interface, downloads the startup-config and logs out. Changes that haven't been saved on the switch are not part of the backup.
+
+Use `protocol: http`. HTTPS doesn't work, because the switch doesn't close TLS connections properly.
+
+> [!WARNING]
+> The connection is not encrypted. The switch only encrypts the credentials (if password encryption is enabled, which is the default), but not the configuration.
+
 ## Juniper JunOS
 
 In order to be able to reach the devices via SSH, follow the steps below:
@@ -393,6 +404,12 @@ Create a key pair, save the public key (id_ed25519.pub) and save it on flash. Cr
 ```
 
 KiwiSSH can now retrieve your configuration!
+
+## Netgear Smart Managed Pro
+
+Some Smart Managed Pro switches (e.g. XS712Tv2) can only be managed via their web interface. KiwiSSH logs in, exports the startup-config as text ("Maintenance > Export > HTTP File Export") and logs out. The export doesn't change the configuration of the switch. Changes that haven't been saved on the switch are not part of the backup.
+
+Use `protocol: http` or `protocol: https`. Only the password is used, the username is ignored. KiwiSSH can't detect a wrong password during the login, the backup fails at the `startup-config` request instead. For Netgear switches with a CLI, use [netgear_netgear.yaml](/backend/config/vendors/netgear_netgear.yaml) instead.
 
 ## Palo Alto PanOS API
 
