@@ -5,7 +5,10 @@ profiles:
   ### Modern devices with current secure algorithms
   ### DO NOT rename the default "modern" or "legacy" profiles!
   modern:
-    known_hosts_policy: "ignore"  # Options: ignore, strict, auto_add
+    ### ignore: don't check host keys
+    ### auto_add: save the key of unknown hosts to ~/.ssh/known_hosts, reject changed keys
+    ### strict: only connect to hosts in ~/.ssh/known_hosts
+    known_hosts_policy: "ignore"
     kex_algorithms:
       - "curve25519-sha256"
       - "curve25519-sha256@libssh.org"

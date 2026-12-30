@@ -21,6 +21,60 @@ from app.services.protocol_common import fetch_with_retries
 
 logger = logging.getLogger(__name__)
 
+KNOWN_HOSTS_FILE = Path.home() / ".ssh" / "known_hosts"
+
+
+def _known_hosts_name(host: str, port: int) -> str:
+    """Return the name of a host as written in known_hosts, e.g. '10.0.0.1' or '[10.0.0.1]:2222'."""
+    return host if port == 22 else f"[{host}]:{port}"
+
+
+def _read_known_hosts() -> str:
+    """Return the content of the known_hosts file, empty if it not existing."""
+    return KNOWN_HOSTS_FILE.read_text(encoding="utf-8") if KNOWN_HOSTS_FILE.exists() else ""
+
+
+def _get_known_host_keys(host: str, port: int) -> list[asyncssh.SSHKey]:
+    """Return the keys stored in known_hosts for exactly this host and port."""
+    known_hosts = asyncssh.import_known_hosts(_read_known_hosts())
+    host_keys, *_ = known_hosts.match(_known_hosts_name(host, port), "", None)
+    return list(host_keys)
+
+
+def _add_known_host(host: str, port: int, key: asyncssh.SSHKey) -> None:
+    """Append the key of a host to known_hosts."""
+    content = _read_known_hosts()
+    separator = "\n" if content and not content.endswith("\n") else "" # dont append to an unfinished last line
+    public_key = key.export_public_key().decode().strip()
+
+    KNOWN_HOSTS_FILE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with open(KNOWN_HOSTS_FILE, "a", encoding="utf-8", newline="\n") as f:
+        f.write(f"{separator}{_known_hosts_name(host, port)} {public_key}\n")
+
+
+class AutoAddSSHClient(asyncssh.SSHClient):
+    """Implements known_hosts_policy 'auto_add': trust unknown hosts on first use, reject changed host keys."""
+    def validate_host_public_key(self, host: str, addr: str, port: int, key: asyncssh.SSHKey) -> bool:
+        """Called by AsyncSSH for every host key that wasn't in known_hosts when the connection was opened."""
+        known_keys = _get_known_host_keys(host, port)
+        if not known_keys:
+            _add_known_host(host, port, key)
+            logger.info("Added host key of %s:%d to %s (%s)", host, port, KNOWN_HOSTS_FILE, key.get_fingerprint())
+            return True
+
+        ### A parallel connection to the same host (e.g. a shared jumphost) might have just added the key
+        if key in known_keys:
+            return True
+
+        logger.warning(
+            "Host key of %s:%d changed (now %s). If this is expected, remove the old entry from %s",
+            host,
+            port,
+            key.get_fingerprint(),
+            KNOWN_HOSTS_FILE,
+        )
+        return False
+
 
 class SSHShellSession(CLISession):
     """Interactive shell of an SSH connection."""
@@ -68,30 +122,36 @@ class SSHService(CLIService):
     PROTOCOL = "ssh"
     PROTOCOL_LABEL = "SSH"
 
-    def _get_ssh_options(self, profile_name: str) -> dict[str, Any]:
+    def _get_ssh_options(self, profile_name: str, host: str, port: int) -> dict[str, Any]:
         """Get SSH options from profile and map known_hosts policy."""
         profile = self.settings.get_ssh_profile(profile_name)
         if not isinstance(profile, dict):
             raise ValueError(f"SSH profile '{profile_name}' not found")
 
-        policy = str(profile.get("known_hosts_policy", "ignore")).lower().strip()
-        if policy == "strict":
-            known_hosts: str | None = str(Path.home() / ".ssh" / "known_hosts")
-        else:
-            if policy == "auto_add":
-                logger.warning(
-                    "known_hosts_policy 'auto_add' is not implemented; falling back to 'ignore'"
-                )
-                ### TODO: Implement auto_add
-            known_hosts = None # None is AsyncSSH's way of disabling host key checks aka ignore mode
-
         ### Map configured SSH profile options to asyncssh.connect kwargs
-        return {
+        options = {
             "kex_algs": profile.get("kex_algorithms"),
             "encryption_algs": profile.get("ciphers"),
             "server_host_key_algs": profile.get("host_key_algorithms"),
-            "known_hosts": known_hosts,
+            "known_hosts": None, # None is AsyncSSH's way of disabling host key checks aka ignore mode
         }
+
+        policy = str(profile.get("known_hosts_policy", "ignore")).lower().strip()
+        if policy == "strict":
+            options["known_hosts"] = str(KNOWN_HOSTS_FILE)
+        elif policy == "auto_add":
+            options["known_hosts"] = asyncssh.import_known_hosts(_read_known_hosts())
+            options["client_factory"] = AutoAddSSHClient
+
+            ### Ask for the already known key type first.
+            ## A device that starts offering an additional key type (e.g. after a firmware update) would look like its host key changed
+            if options["server_host_key_algs"]:
+                known_algs = [alg.decode() for key in _get_known_host_keys(host, port) for alg in key.sig_algorithms]
+                options["server_host_key_algs"] = sorted(
+                    options["server_host_key_algs"], key=lambda alg: alg not in known_algs
+                )
+
+        return options
 
     @staticmethod
     def _resolve_client_key_path(ssh_key_file: str | None) -> str | None:
@@ -254,7 +314,7 @@ class SSHService(CLIService):
         if not normalized_password and not normalized_key_file:
             raise ValueError("SSH connection requires either password or ssh_key_file")
 
-        ssh_options = self._get_ssh_options(ssh_profile)
+        ssh_options = self._get_ssh_options(ssh_profile, normalized_host, int(port))
 
         ### Build asyncssh.connect kwargs
         ## IMPORTANT: keep known_hosts=None for ignore mode. If omitted, AsyncSSH falls back..
@@ -284,6 +344,7 @@ class SSHService(CLIService):
             "kex_algs": ssh_options.get("kex_algs"),
             "encryption_algs": ssh_options.get("encryption_algs"),
             "server_host_key_algs": ssh_options.get("server_host_key_algs"),
+            "client_factory": ssh_options.get("client_factory"),
             "connect_timeout": max(1, int(timeout)) if timeout is not None else None,
         }
         for key, value in optional_kwargs.items():

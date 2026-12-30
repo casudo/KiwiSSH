@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Raritan Xerus (PX3, PX4 PDUs) vendor (thanks to @jof)
 - RTLPlayground vendor (thanks to @zoeimogen)
 - HTTP vendor files: support for JSON APIs with `format: json`, `exclude`, `select`, `pagination`, `when` and `for_each`, and `auth.username` for devices with a fixed user
+- Added SSH option `known_hosts_policy: auto_add` to SSH profiles, which saves the host key of unknown hosts to `~/.ssh/known_hosts` and rejects changed host keys. Before, it fell back to `ignore`
 
 ### Changed
 
