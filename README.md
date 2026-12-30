@@ -695,13 +695,24 @@ http:
 
 SSH profiles define reusable options for SSH connections. Assign a profile via `groups.<group>.ssh_profile` and optionally override it per device with `nodes.<device_name>.ssh_profile`.
 
+`known_hosts_policy` defines how the host key of a device or jumphost is checked:
+
+| Policy | Unknown host | Host key changed |
+| ------ | ------------ | ---------------- |
+| `ignore` (default) | Connects | Connects |
+| `auto_add` | Adds the host key to `~/.ssh/known_hosts` and connects | Connection fails |
+| `strict` | Connection fails | Connection fails |
+
 > [!NOTE]
-> **Notes for the usage of** `known_hosts_policy`:
-> `strict` validates against `~/.ssh/known_hosts`
-> `ignore` skips known-host validation (mapped to `known_hosts: None` in AsyncSSH)
-> `auto_add` currently falls back to `ignore` and logs a warning
-> Device and jumphost connections can use separate profiles (`ssh_profile` for devices, `jumphost.ssh_profile` for jumphosts)
-> Port and timeout are configured in group/node/app settings, not in SSH profiles
+> **Notes for the usage of** `auto_add`:
+> - The first connection to a host is trusted without verification. Use `strict` and maintain `~/.ssh/known_hosts` yourself if you can't accept that.
+> - In Docker, mount a volume to `/home/kiwissh/.ssh`. Otherwise, the saved host keys are **lost** when the container is recreated and every host is trusted again on its next connection.
+> - If a host key changed for a good reason (e.g. the device was replaced), remove the old entry. The next connection adds the new key.
+> - Host keys are saved per address and port. If different devices share the same address and port (e.g. behind different jumphosts), only the first one is added automatically. Add the host keys of the others to `~/.ssh/known_hosts` manually.
+
+> [!NOTE]
+> - Device and jumphost connections can use separate profiles (`ssh_profile` for devices, `jumphost.ssh_profile` for jumphosts)
+> - Port and timeout are configured in group/node/app settings, not in SSH profiles
 
 You can create your own SSH profile by adding a new entry to the `ssh_profiles.yaml` file. Each profile should have a unique name.
 

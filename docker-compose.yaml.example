@@ -42,7 +42,7 @@ services:
       ### Optional: Mount your own custom vendor files or ssh_profiles to the /config folder
       # - /PATH_TO_CONFIG/config/vendors/customer_aaa_ciscoios.yaml:/config/vendors/customer_aaa_ciscoios.yaml
       # - /PATH_TO_CONFIG/config/ssh_profiles.yaml:/config/ssh_profiles.yaml
-      ### Optional: mount SSH material for remote git pushes or device login (needs to be uid:gid 1000:1000)
+      ### Optional: mount SSH material for remote git pushes, device login or known_hosts (needs to be uid:gid 1000:1000)
       # - /PATH_TO_CONFIG/ssh_material:/home/kiwissh/.ssh
     environment:
       - TZ=Europe/Berlin
